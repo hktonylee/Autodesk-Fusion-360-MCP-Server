@@ -392,6 +392,44 @@ def list_parameters():
 
 
 @mcp.tool()
+def add_constraint(constraint_type: str):
+    """
+    Add a sketch constraint in Fusion 360 by type.
+    The user will be prompted in Fusion to select the required entities.
+    """
+    endpoint = config.ENDPOINTS["add_constraint"]
+    payload = {"type": constraint_type}
+    headers = config.HEADERS
+    response = send_request(endpoint, payload, headers)
+    return format_tool_response(response, "add_constraint")
+
+
+@mcp.tool()
+def update_dimension(value: str):
+    """
+    Update a selected sketch dimension value in Fusion 360.
+    The user will be prompted to select a sketch dimension.
+    """
+    endpoint = config.ENDPOINTS["update_dimension"]
+    payload = {"value": value}
+    headers = config.HEADERS
+    response = send_request(endpoint, payload, headers)
+    return format_tool_response(response, "update_dimension")
+
+
+@mcp.tool()
+def delete_constraint():
+    """
+    Delete a selected sketch constraint in Fusion 360.
+    The user will be prompted to select a sketch constraint.
+    """
+    endpoint = config.ENDPOINTS["delete_constraint"]
+    headers = config.HEADERS
+    response = send_request(endpoint, {}, headers)
+    return format_tool_response(response, "delete_constraint")
+
+
+@mcp.tool()
 def export_step(name: str):
     """Exports the model as a STEP file."""
     endpoint = config.ENDPOINTS["export_step"]

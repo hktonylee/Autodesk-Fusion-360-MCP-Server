@@ -42,6 +42,9 @@ ENDPOINTS = {
     "rectangular_pattern": f"{BASE_URL}/rectangular_pattern",
     "draw_text": f"{BASE_URL}/draw_text",
     "move_body": f"{BASE_URL}/move_body",
+    "add_constraint": f"{BASE_URL}/add_constraint",
+    "update_dimension": f"{BASE_URL}/update_dimension",
+    "delete_constraint": f"{BASE_URL}/delete_constraint",
     # Entity editing endpoints (using entity tokens)
     "move_body_by_token": f"{BASE_URL}/move_body_by_token",
     "delete_body_by_token": f"{BASE_URL}/delete_body_by_token",

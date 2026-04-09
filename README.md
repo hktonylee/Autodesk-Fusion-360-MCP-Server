@@ -189,6 +189,18 @@ Just open Claude, an ask for the FusionMCP
 
 ---
 
+### 📐 Constraints & Dimensions
+
+| Tool | Description |
+| :--- | :--- |
+| **Add constraint** | Adds a sketch constraint by type. Fusion prompts you to select the required entities. |
+| **Update dimension** | Updates the value of a selected sketch dimension. |
+| **Delete constraint** | Deletes a selected sketch constraint. |
+
+**Supported constraint types:** `coincident`, `parallel`, `perpendicular`, `horizontal`, `vertical`, `tangent`, `equal`, `concentric`, `collinear`, `midpoint`, `symmetry`, `fix`
+
+---
+
 ### ⚙️ Feature & Modification Tools
 
 | Tool | Description |

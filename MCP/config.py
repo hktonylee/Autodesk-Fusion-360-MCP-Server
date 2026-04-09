@@ -43,6 +43,9 @@ ENDPOINTS = {
     "boolean_operation": f"{BASE_URL}/boolean_operation",
     "draw_2d_rectangle": f"{BASE_URL}/draw_2d_rectangle",
     "rectangular_pattern": f"{BASE_URL}/rectangular_pattern",
+    "add_constraint": f"{BASE_URL}/add_constraint",
+    "update_dimension": f"{BASE_URL}/update_dimension",
+    "delete_constraint": f"{BASE_URL}/delete_constraint",
     "delete_entity_by_token": f"{BASE_URL}/delete_entity_by_token",
 }
 

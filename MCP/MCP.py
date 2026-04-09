@@ -351,6 +351,12 @@ class TaskEventHandler(adsk.core.CustomEventHandler):
                 entity_data = set_body_visibility_by_token(design, ui, task[1], task[2])
             elif task[0] == "list_entities":
                 entity_data = list_entities(design, ui)
+            elif task[0] == "add_constraint":
+                entity_data = add_constraint(design, ui, task[1])
+            elif task[0] == "update_dimension":
+                entity_data = update_dimension(design, ui, task[1])
+            elif task[0] == "delete_constraint":
+                entity_data = delete_constraint(design, ui)
 
             # If any Fusion-side error was recorded via messageBox, return it
             if task_id is not None:
@@ -2039,6 +2045,193 @@ def set_parameter(design, ui, name, value):
     param.expression = value
 
 
+def _normalize_constraint_type(constraint_type):
+    if constraint_type is None:
+        return ""
+    return str(constraint_type).strip().lower().replace("-", "_").replace(" ", "_")
+
+
+def _select_entity(ui, prompt, selection_filter):
+    selection = ui.selectEntity(prompt, selection_filter)
+    if selection is None or selection.entity is None:
+        raise ValueError("Selection canceled or invalid.")
+    return selection.entity
+
+
+def _get_sketch_from_entity(entity):
+    if hasattr(entity, "parentSketch"):
+        return entity.parentSketch
+    if hasattr(entity, "sketch"):
+        return entity.sketch
+    return None
+
+
+_CONSTRAINT_SPECS = {
+    "coincident": {
+        "method": "addCoincident",
+        "filters": ["SketchEntities", "SketchEntities"],
+        "prompts": [
+            "Select the first sketch entity for coincident.",
+            "Select the second sketch entity for coincident.",
+        ],
+    },
+    "parallel": {
+        "method": "addParallel",
+        "filters": ["SketchLines", "SketchLines"],
+        "prompts": [
+            "Select the first sketch line for parallel.",
+            "Select the second sketch line for parallel.",
+        ],
+    },
+    "perpendicular": {
+        "method": "addPerpendicular",
+        "filters": ["SketchLines", "SketchLines"],
+        "prompts": [
+            "Select the first sketch line for perpendicular.",
+            "Select the second sketch line for perpendicular.",
+        ],
+    },
+    "horizontal": {
+        "method": "addHorizontal",
+        "filters": ["SketchLines"],
+        "prompts": ["Select a sketch line for horizontal."],
+    },
+    "vertical": {
+        "method": "addVertical",
+        "filters": ["SketchLines"],
+        "prompts": ["Select a sketch line for vertical."],
+    },
+    "tangent": {
+        "method": "addTangent",
+        "filters": ["SketchCurves", "SketchCurves"],
+        "prompts": [
+            "Select the first sketch curve for tangent.",
+            "Select the second sketch curve for tangent.",
+        ],
+    },
+    "equal": {
+        "method": "addEqual",
+        "filters": ["SketchEntities", "SketchEntities"],
+        "prompts": [
+            "Select the first sketch entity for equal.",
+            "Select the second sketch entity for equal.",
+        ],
+    },
+    "concentric": {
+        "method": "addConcentric",
+        "filters": ["SketchCurves", "SketchCurves"],
+        "prompts": [
+            "Select the first sketch curve for concentric.",
+            "Select the second sketch curve for concentric.",
+        ],
+    },
+    "collinear": {
+        "method": "addCollinear",
+        "filters": ["SketchLines", "SketchLines"],
+        "prompts": [
+            "Select the first sketch line for collinear.",
+            "Select the second sketch line for collinear.",
+        ],
+    },
+    "midpoint": {
+        "method": "addMidPoint",
+        "filters": ["SketchPoints", "SketchLines"],
+        "prompts": [
+            "Select the sketch point for midpoint.",
+            "Select the sketch line for midpoint.",
+        ],
+    },
+    "symmetry": {
+        "method": "addSymmetry",
+        "filters": ["SketchPoints", "SketchPoints", "SketchLines"],
+        "prompts": [
+            "Select the first sketch point for symmetry.",
+            "Select the second sketch point for symmetry.",
+            "Select the symmetry line.",
+        ],
+    },
+    "fix": {
+        "method": "addFixed",
+        "filters": ["SketchEntities"],
+        "prompts": ["Select the sketch entity to fix."],
+    },
+}
+
+
+def add_constraint(design, ui, constraint_type):
+    """
+    Add a sketch constraint by type. The user will be prompted to select entities.
+    Returns constraint metadata if available.
+    """
+    normalized = _normalize_constraint_type(constraint_type)
+    spec = _CONSTRAINT_SPECS.get(normalized)
+    if spec is None:
+        supported = ", ".join(sorted(_CONSTRAINT_SPECS.keys()))
+        raise ValueError(
+            f"Unsupported constraint type '{constraint_type}'. Supported: {supported}"
+        )
+
+    entities = []
+    for prompt, selection_filter in zip(spec["prompts"], spec["filters"]):
+        entities.append(_select_entity(ui, prompt, selection_filter))
+
+    sketch = _get_sketch_from_entity(entities[0])
+    if sketch is None:
+        raise ValueError("Selected entity is not a sketch entity.")
+
+    constraints = sketch.sketchConstraints
+    method = getattr(constraints, spec["method"], None)
+    if method is None:
+        raise ValueError(
+            f"Constraint '{constraint_type}' is not supported by this Fusion API version."
+        )
+
+    constraint = method(*entities)
+    entity_data = {"constraint_type": normalized}
+    if constraint is not None:
+        if hasattr(constraint, "entityToken"):
+            entity_data["constraint_token"] = constraint.entityToken
+        if hasattr(constraint, "name"):
+            entity_data["constraint_name"] = constraint.name
+        if hasattr(constraint, "isSuppressed"):
+            entity_data["is_suppressed"] = constraint.isSuppressed
+    return entity_data
+
+
+def update_dimension(design, ui, value):
+    """
+    Update a sketch dimension value. The user will be prompted to select a dimension.
+    """
+    dimension = _select_entity(
+        ui, "Select a sketch dimension to update.", "SketchDimensions"
+    )
+    if not hasattr(dimension, "parameter") or dimension.parameter is None:
+        raise ValueError("Selected entity does not have a parameter to update.")
+
+    dimension.parameter.expression = str(value)
+    entity_data = {"expression": dimension.parameter.expression}
+    if hasattr(dimension, "entityToken"):
+        entity_data["dimension_token"] = dimension.entityToken
+    return entity_data
+
+
+def delete_constraint(design, ui):
+    """
+    Delete a sketch constraint. The user will be prompted to select a constraint.
+    """
+    constraint = _select_entity(
+        ui, "Select a sketch constraint to delete.", "SketchConstraints"
+    )
+    entity_data = {}
+    if hasattr(constraint, "entityToken"):
+        entity_data["constraint_token"] = constraint.entityToken
+    if hasattr(constraint, "name"):
+        entity_data["constraint_name"] = constraint.name
+
+    constraint.deleteMe()
+    return entity_data
+
+
 def holes(design, ui, points, width=1.0, distance=1.0, faceindex=0):
     """
     Create one or more holes on a selected face.
@@ -2215,6 +2408,40 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json_response(
                         {"success": False, "error": "Missing name or value"}, 400
                     )
+
+            elif path == "/add_constraint":
+                constraint_type = str(data.get("type", ""))
+                if not constraint_type:
+                    self.send_json_response(
+                        {"success": False, "error": "Missing constraint type"}, 400
+                    )
+                else:
+                    response = self.queue_task_and_wait(
+                        ("add_constraint", constraint_type)
+                    )
+                    self.send_json_response(
+                        response, 200 if response.get("success") else 500
+                    )
+
+            elif path == "/update_dimension":
+                value = data.get("value", None)
+                if value is None:
+                    self.send_json_response(
+                        {"success": False, "error": "Missing dimension value"}, 400
+                    )
+                else:
+                    response = self.queue_task_and_wait(
+                        ("update_dimension", str(value))
+                    )
+                    self.send_json_response(
+                        response, 200 if response.get("success") else 500
+                    )
+
+            elif path == "/delete_constraint":
+                response = self.queue_task_and_wait(("delete_constraint",))
+                self.send_json_response(
+                    response, 200 if response.get("success") else 500
+                )
 
             elif path == "/undo":
                 response = self.queue_task_and_wait(("undo",))
